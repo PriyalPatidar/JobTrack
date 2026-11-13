@@ -1,9 +1,11 @@
 from contextlib import asynccontextmanager
+from datetime import date
+import math
 import os
 from typing import Annotated
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException, Query, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, inspect, or_, select, text
 from sqlalchemy.orm import Session
@@ -18,33 +20,25 @@ from .schemas import (
     ApplicationOut,
     ApplicationUpdate,
     ApplicationStatus,
+    PaginatedApplications,
+    DashboardStats,
 )
-
-Base.metadata.create_all(bind=engine)
-
-with engine.begin() as conn:
-    columns = {
-        column["name"]
-        for column in inspect(conn).get_columns("applications")
-    }
-
-    if "user_id" not in columns:
-        conn.execute(
-            text(
-                "ALTER TABLE applications "
-                "ADD COLUMN user_id INTEGER REFERENCES users(id)"
-            )
-        )
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Ensure database schema is ready on startup
+    try:
+        Base.metadata.create_all(bind=engine)
+    except Exception as exc:
+        print(f"Database initialization notice: {exc}")
     yield
 
 
 app = FastAPI(
     title="JobTrack API",
-    version="0.1.0",
+    version="0.2.0",
+    description="Full-stack job application tracker API with PostgreSQL, JWT Auth, and pagination",
     lifespan=lifespan,
 )
 
@@ -78,30 +72,35 @@ app.add_middleware(
 DbSession = Annotated[Session, Depends(get_db)]
 
 
-@app.get("/")
+@app.get("/", tags=["Health"])
 def health_check():
-    return {"message": "JobTrack API is running"}
+    return {"status": "ok", "message": "JobTrack API is running"}
 
 
-@app.get("/applications", response_model=list[ApplicationOut])
+@app.get(
+    "/applications",
+    response_model=PaginatedApplications,
+    tags=["Applications"],
+)
 def list_applications(
     db: DbSession,
     current_user: User = Depends(get_current_user),
-    q: str | None = Query(default=None, max_length=120),
-    status: ApplicationStatus | None = None,
+    page: int = Query(default=1, ge=1, description="Page number (1-indexed)"),
+    limit: int = Query(default=10, ge=1, le=100, description="Items per page"),
+    q: str | None = Query(default=None, max_length=120, description="Search company or role"),
+    status: ApplicationStatus | None = Query(default=None, description="Filter by status"),
+    deadline_from: date | None = Query(default=None, description="Filter deadlines on or after date"),
+    deadline_to: date | None = Query(default=None, description="Filter deadlines on or before date"),
+    sort_by: str = Query(default="applied_date", description="Sort field: applied_date, deadline, company, role, status, created_at"),
+    sort_order: str = Query(default="desc", pattern="^(asc|desc)$", description="Sort order: asc or desc"),
 ):
-    stmt = (
-        select(Application)
-        .where(Application.user_id == current_user.id)
-        .order_by(
-            Application.applied_date.desc(),
-            Application.id.desc(),
-        )
-    )
+    """List applications owned exclusively by the authenticated user with search, filtering, sorting, and pagination."""
+    # Strict user isolation: user can only see their own applications
+    base_filter = [Application.user_id == current_user.id]
 
     if q and q.strip():
         search = f"%{q.strip()}%"
-        stmt = stmt.where(
+        base_filter.append(
             or_(
                 Application.company.ilike(search),
                 Application.role.ilike(search),
@@ -109,16 +108,95 @@ def list_applications(
         )
 
     if status is not None:
-        stmt = stmt.where(Application.status == status)
+        base_filter.append(Application.status == status)
 
-    return db.scalars(stmt).all()
+    if deadline_from is not None:
+        base_filter.append(Application.deadline >= deadline_from)
+
+    if deadline_to is not None:
+        base_filter.append(Application.deadline <= deadline_to)
+
+    # Count total records matching filters
+    total = (
+        db.scalar(
+            select(func.count())
+            .select_from(Application)
+            .where(*base_filter)
+        )
+        or 0
+    )
+
+    # Sorting
+    sort_fields = {
+        "applied_date": Application.applied_date,
+        "deadline": Application.deadline,
+        "company": Application.company,
+        "role": Application.role,
+        "status": Application.status,
+        "created_at": Application.created_at,
+        "id": Application.id,
+    }
+    col = sort_fields.get(sort_by, Application.applied_date)
+    order_clause = col.asc() if sort_order.lower() == "asc" else col.desc()
+
+    offset = (page - 1) * limit
+    stmt = (
+        select(Application)
+        .where(*base_filter)
+        .order_by(order_clause, Application.id.desc())
+        .offset(offset)
+        .limit(limit)
+    )
+
+    items = db.scalars(stmt).all()
+    total_pages = math.ceil(total / limit) if total > 0 else 1
+
+    return PaginatedApplications(
+        items=items,
+        total=total,
+        page=page,
+        limit=limit,
+        total_pages=total_pages,
+    )
 
 
-@app.get("/dashboard")
+@app.get(
+    "/applications/{application_id}",
+    response_model=ApplicationOut,
+    tags=["Applications"],
+)
+def get_application(
+    application_id: int,
+    db: DbSession,
+    current_user: User = Depends(get_current_user),
+):
+    """Get single application by ID ensuring user ownership."""
+    application = db.scalar(
+        select(Application).where(
+            Application.id == application_id,
+            Application.user_id == current_user.id,
+        )
+    )
+
+    if application is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Application not found",
+        )
+
+    return application
+
+
+@app.get(
+    "/dashboard",
+    response_model=DashboardStats,
+    tags=["Dashboard"],
+)
 def dashboard(
     db: DbSession,
     current_user: User = Depends(get_current_user),
 ):
+    """Get aggregate metrics for the logged-in user."""
     user_filter = Application.user_id == current_user.id
 
     total = (
@@ -168,24 +246,26 @@ def dashboard(
         or 0
     )
 
-    return {
-        "total": total,
-        "interviews": interviews,
-        "offers": offers,
-        "pending": pending,
-    }
+    return DashboardStats(
+        total=total,
+        interviews=interviews,
+        offers=offers,
+        pending=pending,
+    )
 
 
 @app.post(
     "/applications",
     response_model=ApplicationOut,
-    status_code=201,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Applications"],
 )
 def create_application(
     payload: ApplicationCreate,
     db: DbSession,
     current_user: User = Depends(get_current_user),
 ):
+    """Create a new job application belonging to the authenticated user."""
     application = Application(
         **payload.model_dump(),
         user_id=current_user.id,
@@ -201,6 +281,7 @@ def create_application(
 @app.patch(
     "/applications/{application_id}",
     response_model=ApplicationOut,
+    tags=["Applications"],
 )
 def update_application(
     application_id: int,
@@ -208,6 +289,7 @@ def update_application(
     db: DbSession,
     current_user: User = Depends(get_current_user),
 ):
+    """Update fields of an application belonging to the authenticated user."""
     application = db.scalar(
         select(Application).where(
             Application.id == application_id,
@@ -217,13 +299,11 @@ def update_application(
 
     if application is None:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="Application not found",
         )
 
-    for field, value in payload.model_dump(
-        exclude_unset=True
-    ).items():
+    for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(application, field, value)
 
     db.commit()
@@ -234,13 +314,15 @@ def update_application(
 
 @app.delete(
     "/applications/{application_id}",
-    status_code=204,
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["Applications"],
 )
 def delete_application(
     application_id: int,
     db: DbSession,
     current_user: User = Depends(get_current_user),
 ):
+    """Delete an application belonging to the authenticated user."""
     application = db.scalar(
         select(Application).where(
             Application.id == application_id,
@@ -250,13 +332,11 @@ def delete_application(
 
     if application is None:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="Application not found",
         )
 
     db.delete(application)
     db.commit()
 
-    return Response(status_code=204)
-
-    return Response(status_code=204)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

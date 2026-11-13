@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from "react";
 import {
   BriefcaseBusiness,
@@ -9,12 +8,24 @@ import {
   Trash2,
   RefreshCw,
   LogOut,
+  ChevronLeft,
+  ChevronRight,
+  FilterX,
+  SlidersHorizontal,
 } from "lucide-react";
 import Auth from "./Auth";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
 const statuses = ["Applied", "Assessment", "Interview", "Offer", "Rejected"];
+
+const sortOptions = [
+  { label: "Newest Applied", by: "applied_date", order: "desc" },
+  { label: "Oldest Applied", by: "applied_date", order: "asc" },
+  { label: "Company (A - Z)", by: "company", order: "asc" },
+  { label: "Company (Z - A)", by: "company", order: "desc" },
+  { label: "Deadline (Earliest)", by: "deadline", order: "asc" },
+];
 
 const emptyForm = {
   company: "",
@@ -47,15 +58,25 @@ export default function App() {
   );
   const [userEmail, setUserEmail] = useState("");
   const [applications, setApplications] = useState([]);
+  const [totalApplications, setTotalApplications] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [dashboard, setDashboard] = useState({
     total: 0,
     interviews: 0,
     offers: 0,
     pending: 0,
   });
-  const [form, setForm] = useState(emptyForm);
+
+  // Filters, sorting and pagination state
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [sortKey, setSortKey] = useState("applied_date:desc");
+  const [deadlineFrom, setDeadlineFrom] = useState("");
+  const [deadlineTo, setDeadlineTo] = useState("");
+
+  const [form, setForm] = useState(emptyForm);
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -71,6 +92,8 @@ export default function App() {
     setToken("");
     setUserEmail("");
     setApplications([]);
+    setTotalApplications(0);
+    setTotalPages(1);
     setDashboard({ total: 0, interviews: 0, offers: 0, pending: 0 });
     setShowForm(false);
     setError("");
@@ -109,10 +132,18 @@ export default function App() {
     setError("");
 
     try {
-      const params = new URLSearchParams();
+      const [by, order] = sortKey.split(":");
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: String(limit),
+        sort_by: by || "applied_date",
+        sort_order: order || "desc",
+      });
 
       if (query.trim()) params.set("q", query.trim());
       if (statusFilter) params.set("status", statusFilter);
+      if (deadlineFrom) params.set("deadline_from", deadlineFrom);
+      if (deadlineTo) params.set("deadline_to", deadlineTo);
 
       const [appsRes, dashRes] = await Promise.all([
         apiFetch(`/applications?${params.toString()}`),
@@ -123,7 +154,17 @@ export default function App() {
         throw new Error("Data load nahi hua. Retry karke dekho.");
       }
 
-      setApplications(await appsRes.json());
+      const appsData = await appsRes.json();
+      if (Array.isArray(appsData)) {
+        setApplications(appsData);
+        setTotalApplications(appsData.length);
+        setTotalPages(1);
+      } else {
+        setApplications(appsData.items || []);
+        setTotalApplications(appsData.total || 0);
+        setTotalPages(appsData.total_pages || 1);
+      }
+
       setDashboard(await dashRes.json());
     } catch (err) {
       setError(err.message || "Backend se connect nahi ho pa raha.");
@@ -136,7 +177,7 @@ export default function App() {
     if (token) {
       loadData();
     }
-  }, [token, query, statusFilter]);
+  }, [token, page, limit, query, statusFilter, sortKey, deadlineFrom, deadlineTo]);
 
   useEffect(() => {
     if (!token) return;
@@ -160,6 +201,17 @@ export default function App() {
       ).length,
     [applications]
   );
+
+  function resetFilters() {
+    setQuery("");
+    setStatusFilter("");
+    setSortKey("applied_date:desc");
+    setDeadlineFrom("");
+    setDeadlineTo("");
+    setPage(1);
+  }
+
+  const isFiltered = Boolean(query || statusFilter || deadlineFrom || deadlineTo || sortKey !== "applied_date:desc");
 
   async function addApplication(e) {
     e.preventDefault();
@@ -192,6 +244,7 @@ export default function App() {
 
       setForm(emptyForm);
       setShowForm(false);
+      setPage(1);
       await loadData();
     } catch (err) {
       setError(err.message || "Application save nahi hui.");
@@ -462,7 +515,7 @@ export default function App() {
           <div className="panel-heading">
             <div>
               <h2>Your applications</h2>
-              <p>Review and update your job search pipeline.</p>
+              <p>Review, filter, and update your job search pipeline.</p>
             </div>
             <button
               className="icon-btn"
@@ -473,26 +526,88 @@ export default function App() {
             </button>
           </div>
 
-          <div className="toolbar">
-            <div className="search-box">
-              <Search size={17} />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search company or role..."
-              />
+          <div className="toolbar-wrap">
+            <div className="toolbar-row">
+              <div className="search-box">
+                <Search size={16} />
+                <input
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="Search company or role..."
+                />
+              </div>
+
+              <select
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setPage(1);
+                }}
+                aria-label="Filter by status"
+              >
+                <option value="">All statuses</option>
+                {statuses.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+
+              <select
+                value={sortKey}
+                onChange={(e) => {
+                  setSortKey(e.target.value);
+                  setPage(1);
+                }}
+                aria-label="Sort applications"
+              >
+                {sortOptions.map((opt) => (
+                  <option key={`${opt.by}:${opt.order}`} value={`${opt.by}:${opt.order}`}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+
+              {isFiltered && (
+                <button
+                  className="page-btn"
+                  onClick={resetFilters}
+                  title="Clear all filters"
+                  style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}
+                >
+                  <FilterX size={14} /> Clear filters
+                </button>
+              )}
             </div>
 
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              aria-label="Filter by status"
-            >
-              <option value="">All statuses</option>
-              {statuses.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
+            <div className="toolbar-row">
+              <div className="date-filter-group">
+                <SlidersHorizontal size={14} />
+                <span>Deadline range:</span>
+                <input
+                  type="date"
+                  value={deadlineFrom}
+                  onChange={(e) => {
+                    setDeadlineFrom(e.target.value);
+                    setPage(1);
+                  }}
+                  title="Deadline on or after"
+                  aria-label="Deadline from"
+                />
+                <span>to</span>
+                <input
+                  type="date"
+                  value={deadlineTo}
+                  onChange={(e) => {
+                    setDeadlineTo(e.target.value);
+                    setPage(1);
+                  }}
+                  title="Deadline on or before"
+                  aria-label="Deadline to"
+                />
+              </div>
+            </div>
           </div>
 
           <div className="table-wrap">
@@ -519,14 +634,24 @@ export default function App() {
                       <div className="empty-icon">
                         <BriefcaseBusiness size={22} />
                       </div>
-                      <strong>No applications yet</strong>
-                      <p>Add your first job application to get started.</p>
-                      <button
-                        className="text-btn"
-                        onClick={() => setShowForm(true)}
-                      >
-                        + Add first application
-                      </button>
+                      <strong>No applications found</strong>
+                      <p>
+                        {isFiltered
+                          ? "Try clearing filters to see more results."
+                          : "Add your first job application to get started."}
+                      </p>
+                      {isFiltered ? (
+                        <button className="text-btn" onClick={resetFilters}>
+                          Clear filters
+                        </button>
+                      ) : (
+                        <button
+                          className="text-btn"
+                          onClick={() => setShowForm(true)}
+                        >
+                          + Add first application
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ) : (
@@ -584,12 +709,52 @@ export default function App() {
             </table>
           </div>
 
-          <div className="table-footer">
+          <div className="pagination-bar">
             <span>
-              {applications.length} application
-              {applications.length === 1 ? "" : "s"} shown
+              Showing {applications.length} of {totalApplications} applications
+              {totalPages > 1 && ` (Page ${page} of ${totalPages})`}
             </span>
-            <span>JobTrack starter · Keep going ✨</span>
+
+            <div className="pagination-actions">
+              <label style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                <span>Per page:</span>
+                <select
+                  className="page-size-select"
+                  value={limit}
+                  onChange={(e) => {
+                    setLimit(Number(e.target.value));
+                    setPage(1);
+                  }}
+                >
+                  <option value={5}>5</option>
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                </select>
+              </label>
+
+              <button
+                className="page-btn"
+                disabled={page <= 1 || loading}
+                onClick={() => setPage((p) => Math.max(p - 1, 1))}
+                aria-label="Previous page"
+              >
+                <ChevronLeft size={14} style={{ verticalAlign: "middle" }} /> Prev
+              </button>
+
+              <button
+                className="page-btn"
+                disabled={page >= totalPages || loading}
+                onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
+                aria-label="Next page"
+              >
+                Next <ChevronRight size={14} style={{ verticalAlign: "middle" }} />
+              </button>
+            </div>
+          </div>
+
+          <div className="table-footer">
+            <span>JobTrack production-ready · Keep going ✨</span>
+            <span>Automated status & deadline tracking</span>
           </div>
         </section>
 
