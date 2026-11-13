@@ -3,7 +3,6 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-
 ApplicationStatus = Literal[
     "Applied",
     "Assessment",
@@ -16,12 +15,12 @@ ApplicationStatus = Literal[
 class ApplicationCreate(BaseModel):
     company: str = Field(..., min_length=1, max_length=120, description="Company name")
     role: str = Field(..., min_length=1, max_length=120, description="Job role or title")
-    status: ApplicationStatus = Field(default="Applied", description="Current stage of the application")
+    status: ApplicationStatus = Field(default="Applied", description="Current application stage")
     applied_date: date = Field(default_factory=date.today, description="Date applied")
     deadline: date | None = Field(default=None, description="Application or stage deadline")
-    interview_date: date | None = Field(default=None, description="Interview scheduled date")
-    job_url: str | None = Field(default=None, max_length=500, description="Link to job posting")
-    notes: str | None = Field(default=None, description="Recruiter notes or prep info")
+    interview_date: date | None = Field(default=None, description="Interview date")
+    job_url: str | None = Field(default=None, max_length=500, description="Posting URL")
+    notes: str | None = Field(default=None, description="Personal notes or recruiter info")
 
     @field_validator("company", "role")
     @classmethod
