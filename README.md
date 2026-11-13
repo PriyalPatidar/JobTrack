@@ -4,6 +4,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org)
+<!-- [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)](https://www.docker.com) -->
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 JobTrack is a full-stack, production-grade application tracking system designed to organize and streamline your job search. Built with a **React + Vite** frontend, a high-performance **Python FastAPI** backend, **PostgreSQL** persistence managed via **Alembic**, and **JWT authentication** backed by **bcrypt** and rate limiting.
@@ -16,8 +17,9 @@ JobTrack is a full-stack, production-grade application tracking system designed 
 graph TD
     User["Web Browser Client"]
 
-    subgraph ClientLayer ["Frontend Layer (Port 5173)"]
+    subgraph ClientLayer ["Frontend Layer (Port 5173 / 80)"]
         SPA["React SPA (Vite + Lucide Icons)"]
+        Nginx["Nginx Web Server (Docker)"]
     end
 
     subgraph APILayer ["Backend API Layer (Port 8000)"]
@@ -31,12 +33,13 @@ graph TD
         SQLAlchemy["SQLAlchemy 2.0 ORM"]
     end
 
-    subgraph StorageLayer ["Persistence Layer"]
+    subgraph StorageLayer ["Persistence Layer (Port 5432)"]
         Alembic["Alembic Migrations"]
-        PostgresDB[("PostgreSQL / SQLite Database")]
+        PostgresDB[("PostgreSQL Database")]
     end
 
-    User -->|HTTP / HTTPS| SPA
+    User -->|HTTP / HTTPS| Nginx
+    Nginx --> SPA
     SPA -->|REST API + Bearer JWT| CORS
     CORS --> FastAPIApp
     FastAPIApp --> RateLimit
@@ -70,6 +73,7 @@ graph TD
 - **Live Metrics Dashboard**: Real-time summary cards calculating total applications, active interviews, received offers, and upcoming deadlines.
 - **Database Migrations**: Version-controlled database schema using **Alembic** for reproducible migrations in dev and production.
 - **Full Automated Test Suite**: Comprehensive tests written with **pytest** covering authentication, CRUD operations, boundary validation, and multi-tenant security isolation.
+- **Containerized Deployment**: Multi-stage **Dockerfiles** for backend and frontend orchestrated with **Docker Compose**.
 - **CI/CD Integration**: Automated GitHub Actions workflow testing backend and building frontend on every push and pull request.
 
 ---
@@ -80,10 +84,10 @@ graph TD
 | :--- | :--- | :--- |
 | **Frontend** | React 18, Vite | Lucide React, CSS Variables, Native Fetch |
 | **Backend** | Python 3.12, FastAPI | Pydantic v2, Uvicorn, Python-Dotenv |
-| **Database & ORM** | PostgreSQL 16 (or SQLite) | SQLAlchemy 2.0, Alembic, Psycopg 3 |
+| **Database & ORM** | PostgreSQL 16 (or SQLite fallback) | SQLAlchemy 2.0, Alembic, Psycopg 3 |
 | **Security** | JWT, bcrypt | PyJWT, bcrypt, Starlette |
-| **Testing** | pytest | pytest, in-memory SQLite |
-| **DevOps & CI** | GitHub Actions | Automated Pytest & Build Workflows |
+| **Testing** | pytest | pytest, unittest.mock, in-memory SQLite |
+| **DevOps & CI** | Docker, Docker Compose, Nginx | GitHub Actions, Multi-stage builds |
 
 ---
 
@@ -143,7 +147,9 @@ JobTrack/
 │   │   ├── test_applications.py
 │   │   ├── test_auth.py
 │   │   └── test_isolation.py
+│   ├── .dockerignore
 │   ├── .env.example
+│   ├── Dockerfile
 │   └── requirements.txt
 ├── frontend/
 │   ├── src/
@@ -151,8 +157,12 @@ JobTrack/
 │   │   ├── Auth.jsx             # Login & Signup Component
 │   │   ├── main.jsx             # React DOM entry
 │   │   └── style.css            # Custom responsive styles
+│   ├── .dockerignore
 │   ├── .env                     # Local frontend environment config
+│   ├── Dockerfile               # Multi-stage production build with Nginx
+│   ├── nginx.conf               # SPA routing & caching configuration
 │   └── package.json
+├── docker-compose.yml           # Full-stack orchestration (PostgreSQL + API + UI)
 ├── DEPLOYMENT.md                # Cloud deployment guide (Render, Vercel, Neon)
 └── README.md
 ```
@@ -187,13 +197,9 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Configure your `backend/.env` file:
+Edit `backend/.env` to configure your database and JWT secret:
 ```env
-# Choose PostgreSQL or SQLite:
 DATABASE_URL=sqlite:///./jobtrack.db
-# Or PostgreSQL:
-# DATABASE_URL=postgresql+psycopg://username:password@localhost:5432/jobtrack
-
 JWT_SECRET_KEY=your_super_secret_jwt_key_at_least_32_characters_long
 FRONTEND_URL=http://localhost:5173
 ```
@@ -225,6 +231,31 @@ Open your browser at `http://localhost:5173`.
 
 ---
 
+## Running with Docker Compose
+
+To launch the complete application stack (PostgreSQL database, FastAPI backend, and Nginx-powered React frontend) with a single command:
+
+```bash
+docker compose up --build
+```
+
+- **Frontend UI**: [http://localhost:5173](http://localhost:5173)
+- **Backend API**: [http://localhost:8000](http://localhost:8000)
+- **Interactive Swagger Docs**: [http://localhost:8000/docs](http://localhost:8000/docs)
+- **PostgreSQL**: `localhost:5432`
+
+To run in detached mode:
+```bash
+docker compose up -d
+```
+
+To stop containers:
+```bash
+docker compose down
+```
+
+---
+
 ## Running Automated Tests
 
 Run the complete test suite using pytest:
@@ -246,7 +277,7 @@ The test suite runs against an isolated in-memory SQLite database and executes 1
 
 Step-by-step instructions for deploying to free cloud tiers:
 - **Neon / Supabase**: Serverless PostgreSQL database
-- **Render**: FastAPI backend web service
+- **Render**: Containerized FastAPI backend web service
 - **Vercel / Netlify**: Fast static hosting for the React Single Page App
 
 See [DEPLOYMENT.md](file:///c:/Users/priya/OneDrive/Desktop/JobTrack/DEPLOYMENT.md) for full deployment instructions.
