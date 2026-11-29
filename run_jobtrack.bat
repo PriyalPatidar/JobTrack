@@ -22,6 +22,7 @@ echo [1/5] Project directory detected:
 echo       %PROJECT_ROOT%
 
 :: 2. Detect Python and Virtual Environment
+echo.
 echo [2/5] Checking Python installation and virtual environment...
 
 set "PYTHON_EXE="
@@ -77,6 +78,7 @@ if !errorlevel! neq 0 (
 )
 
 :: 3. Check backend dependencies
+echo.
 echo [3/5] Checking backend dependencies...
 "%PYTHON_EXE%" -c "import fastapi, uvicorn, sqlalchemy, pydantic, jwt, bcrypt" >nul 2>&1
 if !errorlevel! neq 0 (
@@ -98,7 +100,7 @@ if !errorlevel! neq 0 (
 )
 echo       Backend dependencies verified.
 
-:: Ensure backend\.env exists (create from .env.example if missing)
+:: Ensure backend\.env exists
 if not exist "%PROJECT_ROOT%backend\.env" (
     if exist "%PROJECT_ROOT%backend\.env.example" (
         copy "%PROJECT_ROOT%backend\.env.example" "%PROJECT_ROOT%backend\.env" >nul
@@ -106,22 +108,34 @@ if not exist "%PROJECT_ROOT%backend\.env" (
     )
 )
 
+:: Free ports 8000 and 5500 if occupied by previous/stale instances
+for /f "tokens=5" %%a in ('netstat -ano ^| findstr ":8000" ^| findstr "LISTENING"') do (
+    echo       Freeing port 8000 - terminating previous instance PID %%a
+    taskkill /F /T /PID %%a >nul 2>&1
+)
+for /f "tokens=5" %%a in ('netstat -ano ^| findstr ":5500" ^| findstr "LISTENING"') do (
+    echo       Freeing port 5500 - terminating previous instance PID %%a
+    taskkill /F /T /PID %%a >nul 2>&1
+)
+
 :: 4. Start FastAPI backend in a separate terminal window
-echo [4/5] Launching FastAPI backend server...
+echo.
+echo [4/5] Launching FastAPI backend server on http://127.0.0.1:8000...
 if defined VENV_ACTIVATE (
-    start "JobTrack - Backend API (Port 8000)" cmd /k "title JobTrack Backend && cd /d "%PROJECT_ROOT%backend" && call "%VENV_ACTIVATE%" && echo ============================================================== && echo   JobTrack Backend API (FastAPI) && echo   URL:  http://127.0.0.1:8000 && echo   Docs: http://127.0.0.1:8000/docs && echo ============================================================== && echo. && python -m uvicorn app.main:app --reload || (echo. && echo [ERROR] Backend failed to start. Port 8000 may be in use. && pause)"
+    start "JobTrack - Backend API (Port 8000)" cmd /k "title JobTrack Backend && cd /d "%PROJECT_ROOT%backend" && call "%VENV_ACTIVATE%" && echo ============================================================== && echo   JobTrack Backend API - FastAPI && echo   URL:  http://127.0.0.1:8000 && echo   Docs: http://127.0.0.1:8000/docs && echo ============================================================== && echo. && python -m uvicorn app.main:app --reload"
 ) else (
-    start "JobTrack - Backend API (Port 8000)" cmd /k "title JobTrack Backend && cd /d "%PROJECT_ROOT%backend" && echo ============================================================== && echo   JobTrack Backend API (FastAPI) && echo   URL:  http://127.0.0.1:8000 && echo   Docs: http://127.0.0.1:8000/docs && echo ============================================================== && echo. && "%PYTHON_EXE%" -m uvicorn app.main:app --reload || (echo. && echo [ERROR] Backend failed to start. Port 8000 may be in use. && pause)"
+    start "JobTrack - Backend API (Port 8000)" cmd /k "title JobTrack Backend && cd /d "%PROJECT_ROOT%backend" && echo ============================================================== && echo   JobTrack Backend API - FastAPI && echo   URL:  http://127.0.0.1:8000 && echo   Docs: http://127.0.0.1:8000/docs && echo ============================================================== && echo. && "%PYTHON_EXE%" -m uvicorn app.main:app --reload"
 )
 
 :: 5. Start Frontend server in a separate terminal window
-echo [5/5] Launching HTTP frontend server on port 5500...
-start "JobTrack - Frontend (Port 5500)" cmd /k "title JobTrack Frontend && cd /d "%PROJECT_ROOT%frontend" && echo ============================================================== && echo   JobTrack Frontend (Static Web Server) && echo   URL: http://127.0.0.1:5500/index.html && echo ============================================================== && echo. && "%PYTHON_EXE%" -m http.server 5500 || (echo. && echo [ERROR] Frontend failed to start. Port 5500 may be in use. && pause)"
+echo.
+echo [5/5] Launching HTTP frontend server on http://127.0.0.1:5500...
+start "JobTrack - Frontend (Port 5500)" cmd /k "title JobTrack Frontend && cd /d "%PROJECT_ROOT%frontend" && echo ============================================================== && echo   JobTrack Frontend - Static Web Server && echo   URL: http://127.0.0.1:5500/index.html && echo ============================================================== && echo. && "%PYTHON_EXE%" -m http.server 5500"
 
-:: Give servers a moment to bind ports
+:: Wait 3 seconds for servers to initialize
 echo.
 echo Waiting for servers to initialize...
-timeout /t 3 /nobreak >nul
+ping 127.0.0.1 -n 4 >nul
 
 :: Automatically open browser to frontend URL
 echo Opening JobTrack in browser...
@@ -139,6 +153,6 @@ echo.
 echo   Keep both terminal windows open while using the app.
 echo   To stop JobTrack, simply close both terminal windows.
 echo.
-echo Press any key to close this launcher window...
-pause >nul
+echo Closing launcher in 4 seconds...
+ping 127.0.0.1 -n 5 >nul
 exit /b 0
