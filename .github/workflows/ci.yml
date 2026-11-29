@@ -36,8 +36,8 @@ jobs:
           cd backend
           pytest -v
 
-  frontend-build:
-    name: Frontend Build Check
+  frontend-check:
+    name: Frontend Syntax & Asset Check
     runs-on: ubuntu-latest
 
     steps:
@@ -49,14 +49,22 @@ jobs:
         with:
           node-version: 20
 
-      - name: Install dependencies
+      - name: Validate Vanilla JavaScript syntax
         run: |
-          cd frontend
-          npm install
+          node -c frontend/js/api.js
+          node -c frontend/js/auth.js
+          node -c frontend/js/dashboard.js
+          node -c frontend/js/applications.js
 
-      - name: Build frontend production bundle
-        env:
-          VITE_API_URL: "http://127.0.0.1:8000"
+      - name: Verify HTML & CSS assets
         run: |
-          cd frontend
-          npm run build
+          test -f frontend/index.html
+          test -f frontend/login.html
+          test -f frontend/signup.html
+          test -f frontend/dashboard.html
+          test -f frontend/applications.html
+          test -f frontend/css/style.css
+          test -f frontend/css/auth.css
+          test -f frontend/css/dashboard.css
+          test -f frontend/css/applications.css
+          echo "All frontend files verified successfully."

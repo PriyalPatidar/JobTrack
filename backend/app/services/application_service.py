@@ -144,6 +144,22 @@ def get_dashboard_stats_for_user(user_id: int, db: Session) -> DashboardStats:
     user_filter = Application.user_id == user_id
 
     total = db.scalar(select(func.count()).select_from(Application).where(user_filter)) or 0
+    applied = (
+        db.scalar(
+            select(func.count())
+            .select_from(Application)
+            .where(user_filter, Application.status == "Applied")
+        )
+        or 0
+    )
+    assessment = (
+        db.scalar(
+            select(func.count())
+            .select_from(Application)
+            .where(user_filter, Application.status == "Assessment")
+        )
+        or 0
+    )
     interviews = (
         db.scalar(
             select(func.count())
@@ -157,6 +173,14 @@ def get_dashboard_stats_for_user(user_id: int, db: Session) -> DashboardStats:
             select(func.count())
             .select_from(Application)
             .where(user_filter, Application.status == "Offer")
+        )
+        or 0
+    )
+    rejected = (
+        db.scalar(
+            select(func.count())
+            .select_from(Application)
+            .where(user_filter, Application.status == "Rejected")
         )
         or 0
     )
@@ -177,4 +201,7 @@ def get_dashboard_stats_for_user(user_id: int, db: Session) -> DashboardStats:
         interviews=interviews,
         offers=offers,
         pending=pending,
+        applied=applied,
+        assessment=assessment,
+        rejected=rejected,
     )

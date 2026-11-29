@@ -104,6 +104,9 @@ class DashboardStats(BaseModel):
     interviews: int
     offers: int
     pending: int
+    applied: int = 0
+    assessment: int = 0
+    rejected: int = 0
 
 
 class ErrorResponse(BaseModel):

@@ -169,3 +169,6 @@ def test_dashboard_stats(db_session, user_a):
     assert stats.interviews == 1
     assert stats.offers == 1
     assert stats.pending == 2  # Applied + Interview
+    assert stats.applied == 1
+    assert stats.assessment == 0
+    assert stats.rejected == 0

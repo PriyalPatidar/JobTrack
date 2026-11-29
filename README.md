@@ -2,12 +2,13 @@
 
 [![CI Pipeline](https://github.com/priyal-patidar/JobTrack/actions/workflows/ci.yml/badge.svg)](https://github.com/priyal-patidar/JobTrack/actions/workflows/ci.yml)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev)
+[![JavaScript](https://img.shields.io/badge/JavaScript-ES6+-F7DF1E?logo=javascript&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
+[![HTML5](https://img.shields.io/badge/HTML5-E34F26?logo=html5&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/HTML)
+[![CSS3](https://img.shields.io/badge/CSS3-1572B6?logo=css3&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/CSS)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org)
-<!-- [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)](https://www.docker.com) -->
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-JobTrack is a full-stack, production-grade application tracking system designed to organize and streamline your job search. Built with a **React + Vite** frontend, a high-performance **Python FastAPI** backend, **PostgreSQL** persistence managed via **Alembic**, and **JWT authentication** backed by **bcrypt** and rate limiting.
+JobTrack is a full-stack, production-grade application tracking system designed to organize and streamline your job search. Built with a modern **HTML5, CSS3 & Vanilla JavaScript** frontend, a high-performance **Python FastAPI** backend, **PostgreSQL** persistence managed via **Alembic**, and **JWT authentication** backed by **bcrypt** and rate limiting.
 
 ---
 
@@ -17,9 +18,9 @@ JobTrack is a full-stack, production-grade application tracking system designed 
 graph TD
     User["Web Browser Client"]
 
-    subgraph ClientLayer ["Frontend Layer (Port 5173 / 80)"]
-        SPA["React SPA (Vite + Lucide Icons)"]
-        Nginx["Nginx Web Server (Docker)"]
+    subgraph ClientLayer ["Frontend Layer (Port 3000 / Static)"]
+        VanillaUI["Pure HTML5 + CSS3 + Vanilla JS"]
+        FetchAPI["Native Fetch API Client"]
     end
 
     subgraph APILayer ["Backend API Layer (Port 8000)"]
@@ -38,9 +39,9 @@ graph TD
         PostgresDB[("PostgreSQL Database")]
     end
 
-    User -->|HTTP / HTTPS| Nginx
-    Nginx --> SPA
-    SPA -->|REST API + Bearer JWT| CORS
+    User -->|HTTP| VanillaUI
+    VanillaUI --> FetchAPI
+    FetchAPI -->|REST API + Bearer JWT| CORS
     CORS --> FastAPIApp
     FastAPIApp --> RateLimit
     RateLimit --> AuthRouter
@@ -82,12 +83,12 @@ graph TD
 
 | Layer | Technology | Key Libraries |
 | :--- | :--- | :--- |
-| **Frontend** | React 18, Vite | Lucide React, CSS Variables, Native Fetch |
+| **Frontend** | HTML5, CSS3, Vanilla JavaScript | Native Fetch API, CSS Variables, SVG Icons |
 | **Backend** | Python 3.12, FastAPI | Pydantic v2, Uvicorn, Python-Dotenv |
 | **Database & ORM** | PostgreSQL 16 (or SQLite fallback) | SQLAlchemy 2.0, Alembic, Psycopg 3 |
 | **Security** | JWT, bcrypt | PyJWT, bcrypt, Starlette |
 | **Testing** | pytest | pytest, unittest.mock, in-memory SQLite |
-| **DevOps & CI** | Docker, Docker Compose, Nginx | GitHub Actions, Multi-stage builds |
+| **CI/CD** | GitHub Actions | Syntax validation, asset verification |
 
 ---
 
@@ -147,22 +148,24 @@ JobTrack/
 │   │   ├── test_applications.py
 │   │   ├── test_auth.py
 │   │   └── test_isolation.py
-│   ├── .dockerignore
 │   ├── .env.example
-│   ├── Dockerfile
 │   └── requirements.txt
 ├── frontend/
-│   ├── src/
-│   │   ├── App.jsx              # Main Dashboard, Filters & Table UI
-│   │   ├── Auth.jsx             # Login & Signup Component
-│   │   ├── main.jsx             # React DOM entry
-│   │   └── style.css            # Custom responsive styles
-│   ├── .dockerignore
-│   ├── .env                     # Local frontend environment config
-│   ├── Dockerfile               # Multi-stage production build with Nginx
-│   ├── nginx.conf               # SPA routing & caching configuration
-│   └── package.json
-├── docker-compose.yml           # Full-stack orchestration (PostgreSQL + API + UI)
+│   ├── css/
+│   │   ├── applications.css     # Applications table, filters & modal styles
+│   │   ├── auth.css             # Login & Signup form styling
+│   │   ├── dashboard.css        # Metric cards & pipeline widgets
+│   │   └── style.css            # Core design system, variables & layout
+│   ├── js/
+│   │   ├── api.js               # API client, JWT handler, toasts & helpers
+│   │   ├── applications.js      # CRUD, inline status updates & pagination
+│   │   ├── auth.js              # Authentication controller & password meter
+│   │   └── dashboard.js         # Metrics, recent apps & pipeline summary
+│   ├── applications.html        # Applications tracking view
+│   ├── dashboard.html           # Main metrics dashboard
+│   ├── index.html               # Gateway redirect
+│   ├── login.html               # Sign in page
+│   └── signup.html              # Account registration page
 ├── DEPLOYMENT.md                # Cloud deployment guide (Render, Vercel, Neon)
 └── README.md
 ```
@@ -173,7 +176,6 @@ JobTrack/
 
 ### Prerequisites
 - **Python**: 3.11 or newer
-- **Node.js**: 18 or newer (LTS recommended)
 - **Git**
 
 ### 1. Backend Setup
@@ -201,7 +203,7 @@ Edit `backend/.env` to configure your database and JWT secret:
 ```env
 DATABASE_URL=sqlite:///./jobtrack.db
 JWT_SECRET_KEY=your_super_secret_jwt_key_at_least_32_characters_long
-FRONTEND_URL=http://localhost:5173
+FRONTEND_URL=http://localhost:3000
 ```
 
 Run database migrations:
@@ -216,43 +218,18 @@ uvicorn app.main:app --reload --port 8000
 
 ### 2. Frontend Setup
 
-In a separate terminal:
+The frontend is built with pure HTML5, CSS3, and Vanilla JavaScript—no npm build step or Node.js runtime required!
+
+To serve the frontend on `http://localhost:3000`:
+
 ```bash
 cd frontend
 
-# Install npm packages
-npm install
-
-# Start development server
-npm run dev
+# Using Python's built-in HTTP server:
+python -m http.server 3000
 ```
 
-Open your browser at `http://localhost:5173`.
-
----
-
-## Running with Docker Compose
-
-To launch the complete application stack (PostgreSQL database, FastAPI backend, and Nginx-powered React frontend) with a single command:
-
-```bash
-docker compose up --build
-```
-
-- **Frontend UI**: [http://localhost:5173](http://localhost:5173)
-- **Backend API**: [http://localhost:8000](http://localhost:8000)
-- **Interactive Swagger Docs**: [http://localhost:8000/docs](http://localhost:8000/docs)
-- **PostgreSQL**: `localhost:5432`
-
-To run in detached mode:
-```bash
-docker compose up -d
-```
-
-To stop containers:
-```bash
-docker compose down
-```
+Open your browser at `http://localhost:3000` (or open `frontend/index.html` directly in your browser).
 
 ---
 

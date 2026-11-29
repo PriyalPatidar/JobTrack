@@ -3,7 +3,7 @@
 This guide provides end-to-end instructions for deploying JobTrack on free-tier cloud platforms:
 - **Database**: [Neon](https://neon.tech) or [Supabase](https://supabase.com) (Serverless PostgreSQL)
 - **Backend API**: [Render](https://render.com) (FastAPI Web Service)
-- **Frontend SPA**: [Vercel](https://vercel.com) or [Netlify](https://netlify.com) (React + Vite)
+- **Frontend**: [Vercel](https://vercel.com), [Netlify](https://netlify.com) or [GitHub Pages](https://pages.github.com) (Static HTML5/CSS3/Vanilla JS)
 
 ---
 
@@ -56,36 +56,29 @@ This guide provides end-to-end instructions for deploying JobTrack on free-tier 
 
 ---
 
-## 3. Frontend Deployment (Vercel or Netlify)
+## 3. Frontend Deployment (Vercel, Netlify, or GitHub Pages)
+
+Because JobTrack uses pure HTML5, CSS3, and Vanilla JavaScript, deployment requires no build command or Node runtime!
 
 ### Deploying on Vercel
 1. Log in to [vercel.com](https://vercel.com).
 2. Click **Add New** -> **Project**, then import your GitHub repository.
-3. Configure the build settings:
-   - **Framework Preset**: `Vite`
+3. Configure settings:
+   - **Framework Preset**: `Other`
    - **Root Directory**: `frontend`
-   - **Build Command**: `npm run build`
-   - **Output Directory**: `dist`
-4. Expand **Environment Variables**:
-   | Key | Value |
-   | :--- | :--- |
-   | `VITE_API_URL` | `https://jobtrack-api.onrender.com` |
-5. Click **Deploy**. Vercel will build and assign an SSL URL (e.g. `https://jobtrack.vercel.app`).
-6. *Important*: Go back to Render and update the backend's `FRONTEND_URL` variable to your Vercel URL to enable strict CORS security.
+   - **Build Command**: None (leave empty or override with empty)
+   - **Output Directory**: None (leave default `.`)
+4. Click **Deploy**. Vercel will deploy instantly with HTTPS (e.g. `https://jobtrack.vercel.app`).
+5. *Important*: In `frontend/js/api.js`, update `API_BASE` or set `window.JOBTRACK_API_URL` to your Render backend URL, and update Render's `FRONTEND_URL` to your Vercel URL.
 
 ### Deploying on Netlify
 1. Log in to [netlify.com](https://netlify.com) and click **Add new site** -> **Import an existing project**.
 2. Select your repository.
 3. Configuration:
    - **Base directory**: `frontend`
-   - **Build command**: `npm run build`
-   - **Publish directory**: `dist`
-4. Add environment variable `VITE_API_URL` pointing to your Render backend.
-5. In `frontend/public/_redirects` (or Netlify settings), add:
-   ```text
-   /*    /index.html   200
-   ```
-   to support client-side routing.
+   - **Build command**: None (leave empty)
+   - **Publish directory**: `frontend` (or `.` if base directory is set to `frontend`)
+4. Click **Deploy Site**. Netlify deploys the static files immediately.
 
 ---
 
