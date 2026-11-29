@@ -167,12 +167,53 @@ JobTrack/
 │   ├── login.html               # Sign in page
 │   └── signup.html              # Account registration page
 ├── DEPLOYMENT.md                # Cloud deployment guide (Render, Vercel, Neon)
+├── run_jobtrack.bat             # One-click launcher script for Windows
 └── README.md
 ```
 
 ---
 
-## Local Development Setup
+## Quick Start (Windows — One Double-Click)
+
+You can launch the entire JobTrack stack (FastAPI backend + Vanilla JS frontend) with **one double-click**:
+
+1. Open your `JobTrack` project folder in Windows Explorer.
+2. Double-click **`run_jobtrack.bat`**.
+3. The launcher will automatically:
+   - Detect project paths and Python virtual environment (`backend\.venv`).
+   - Verify backend dependencies and configuration.
+   - Start the **FastAPI Backend** on `http://127.0.0.1:8000` in a dedicated terminal window.
+   - Start the **Static Frontend** on `http://127.0.0.1:5500` in a dedicated terminal window.
+   - Automatically open your default browser to **`http://127.0.0.1:5500/index.html`**.
+
+### Application URLs
+
+| Service | URL | Description |
+| :--- | :--- | :--- |
+| **Frontend UI** | [http://127.0.0.1:5500/index.html](http://127.0.0.1:5500/index.html) | Main Dashboard & Applications Tracker |
+| **Backend API** | [http://127.0.0.1:8000](http://127.0.0.1:8000) | FastAPI Root & Health Check Endpoint |
+| **Interactive Docs** | [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) | Swagger UI for interactive API testing |
+
+### How to Stop the Servers
+- Keep both terminal windows open while using JobTrack.
+- To shut down, simply close both terminal windows (or press `Ctrl + C` in each).
+
+### Troubleshooting Common Errors
+
+- **"Python is not installed or not in your system PATH"**:
+  Download and install Python 3.11+ from [python.org](https://www.python.org/). Make sure to check **"Add Python to PATH"** in the installer.
+- **"Required backend dependencies are missing"**:
+  Open a terminal in `backend/`, activate your virtual environment (`.\.venv\Scripts\Activate.ps1`), and run `pip install -r requirements.txt`.
+- **"Port 8000 or 5500 already in use"**:
+  Check if a previous server instance is still running:
+  ```powershell
+  Get-NetTCPConnection -LocalPort 8000, 5500
+  ```
+  Close the corresponding terminal window or terminate the PID.
+
+---
+
+## Manual Local Development Setup
 
 ### Prerequisites
 - **Python**: 3.11 or newer

@@ -3,7 +3,7 @@
  * Pure Vanilla JavaScript Client for FastAPI Backend
  */
 
-const API_BASE = window.JOBTRACK_API_URL || "http://127.0.0.1:8000";
+const API_BASE = window.JOBTRACK_API_URL || (window.location && window.location.hostname === "localhost" ? "http://localhost:8000" : "http://127.0.0.1:8000");
 
 // --- Token & Session Management ---
 function getToken() {
